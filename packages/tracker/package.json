@@ -1,0 +1,29 @@
+{
+  "name": "@heatkit/tracker",
+  "version": "1.0.0",
+  "description": "HeatKit behavioral analytics tracker — embed on any site",
+  "main": "dist/tracker.cjs.js",
+  "module": "dist/tracker.esm.js",
+  "browser": "dist/tracker.iife.js",
+  "types": "dist/tracker.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.js",
+    "dev": "node build.js --watch",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.0",
+    "typescript": "^5.4.5"
+  },
+  "keywords": [
+    "heatmap",
+    "analytics",
+    "tracker",
+    "heatkit",
+    "behavioral-analytics"
+  ],
+  "license": "MIT"
+}

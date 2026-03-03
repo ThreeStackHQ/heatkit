@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { db, sessions, pageStats, sites, eq, and, gte, sql, desc, count, avg, sum } from "@heatkit/db"
+import { db, sessions, heatmapEvents, sites, eq, and, gte, sql, desc, count, avg, sum } from "@heatkit/db"
 import { requireAuth } from "@/lib/auth-helpers"
 
 export const dynamic = "force-dynamic"
@@ -39,19 +39,24 @@ export async function GET(req: NextRequest, { params }: { params: { siteId: stri
       .where(and(eq(sessions.siteId, params.siteId), gte(sessions.startedAt, dateStart)))
       .then((rows) => rows[0])
 
-    // Page stats top pages
-    const dateStartStr = dateStart.toISOString().split("T")[0]!
+    // BUG-001 FIX: pageStats is never pre-aggregated, so derive top pages directly
+    // from heatmapEvents. GROUP BY pageUrl → count events as pageviews proxy.
+    // count(DISTINCT sessionId) gives unique visitor approximation.
+    const tsStart = dateStart.getTime()
     const topPages = await db
       .select({
-        url: pageStats.url,
-        pageviews: sum(pageStats.pageviews),
-        uniqueVisitors: sum(pageStats.uniqueVisitors),
-        avgDuration: avg(pageStats.avgDurationMs),
+        url: heatmapEvents.pageUrl,
+        pageviews: count(),
+        uniqueVisitors: sql<number>`COUNT(DISTINCT ${heatmapEvents.sessionId})`,
+        avgDuration: sql<number>`0`, // not available from raw events; placeholder
       })
-      .from(pageStats)
-      .where(and(eq(pageStats.siteId, params.siteId), gte(pageStats.date, dateStartStr)))
-      .groupBy(pageStats.url)
-      .orderBy(desc(sum(pageStats.pageviews)))
+      .from(heatmapEvents)
+      .where(and(
+        eq(heatmapEvents.siteId, params.siteId),
+        gte(heatmapEvents.ts, tsStart),
+      ))
+      .groupBy(heatmapEvents.pageUrl)
+      .orderBy(desc(count()))
       .limit(10)
 
     // Daily sessions for chart

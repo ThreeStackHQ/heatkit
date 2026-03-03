@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic"
 
 const EventSchema = z.object({
   sessionId: z.string(),
+  visitorId: z.string().optional(), // BUG-002 FIX: accept visitorId from tracker for cross-session visitor identification
   eventType: z.enum(["click", "move", "scroll", "rage_click"]),
   x: z.number().int(),
   y: z.number().int(),
@@ -182,12 +183,15 @@ export async function POST(req: NextRequest) {
     const minTs = Math.min(...eventsForSession.map((e) => e.ts))
     const maxTs = Math.max(...eventsForSession.map((e) => e.ts))
 
+    // BUG-002 FIX: use actual visitorId from tracker (persistent localStorage UUID)
+    // for cross-session visitor identification; fall back to sessionId if not provided
+    const visitorId = eventsForSession[0]?.visitorId ?? sessionId
     await db
       .insert(sessions)
       .values({
         id: sessionId,
         siteId: site.id,
-        visitorId: sessionId, // simplified: use sessionId as visitorId
+        visitorId,
         startedAt: new Date(minTs),
         durationMs: maxTs - minTs,
         pageCount: urls.length,
