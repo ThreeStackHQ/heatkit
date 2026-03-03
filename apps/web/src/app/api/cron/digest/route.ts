@@ -8,6 +8,16 @@ export const dynamic = "force-dynamic"
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
+// SEC-011 FIX: HTML-escape all user-controlled data before embedding in email HTML
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;")
+}
+
 export async function GET(req: NextRequest) {
   // Cron auth: Vercel sends Authorization: Bearer <CRON_SECRET>
   const authHeader = req.headers.get("Authorization")
@@ -159,8 +169,15 @@ function buildDigestEmail(opts: {
   dashboardUrl: string
   unsubscribeUrl: string
 }) {
+  // SEC-011 FIX: Escape all user-controlled strings before embedding in HTML
+  const safeWorkspaceName = escapeHtml(opts.workspaceName)
+  const safeUserName = escapeHtml(opts.userName)
+
   const topPagesHtml = opts.topPages
-    .map(([url, visits]) => `<tr><td style="padding:4px 0;color:#d1fae5;">${url}</td><td style="padding:4px 0;color:#10b981;text-align:right;">${visits} visits</td></tr>`)
+    .map(([url, visits]) => {
+      const safeUrl = escapeHtml(url)
+      return `<tr><td style="padding:4px 0;color:#d1fae5;">${safeUrl}</td><td style="padding:4px 0;color:#10b981;text-align:right;">${Number(visits)} visits</td></tr>`
+    })
     .join("")
 
   return `<!DOCTYPE html>
@@ -171,11 +188,11 @@ function buildDigestEmail(opts: {
     <tr><td>
       <div style="text-align:center;margin-bottom:32px;">
         <span style="font-size:24px;font-weight:700;color:#10b981;">🔥 HeatKit</span>
-        <p style="color:#6ee7b7;margin:8px 0 0;font-size:14px;">Weekly Digest — ${opts.workspaceName}</p>
+        <p style="color:#6ee7b7;margin:8px 0 0;font-size:14px;">Weekly Digest — ${safeWorkspaceName}</p>
       </div>
 
       <div style="background:#111827;border:1px solid #1f2937;border-radius:12px;padding:24px;margin-bottom:24px;">
-        <h2 style="margin:0 0 4px;color:#f0fdf4;font-size:18px;">Hey ${opts.userName} 👋</h2>
+        <h2 style="margin:0 0 4px;color:#f0fdf4;font-size:18px;">Hey ${safeUserName} 👋</h2>
         <p style="margin:0;color:#9ca3af;font-size:14px;">Here's your behavioral analytics summary for the past 7 days.</p>
       </div>
 
